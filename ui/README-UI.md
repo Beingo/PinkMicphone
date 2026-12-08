@@ -1,0 +1,4 @@
+- 文件职责：`index.html` 骨架与三个弹窗；`styles.css` 深色 / 浅色主题；`app.js` IPC 抽象、渲染与交互；`mock.js` 浏览器模拟后端；`keys.js` 按键目录。
+- mock 预览：浏览器直接打开 `ui/index.html`（无 Tauri 时自动回退 mock），或加 `?mock=1` 强制模拟（`&ready=1` 跳过引导直接看主界面）；引导、录制、冲突确认、日志、主题切换均可点通。
+- 单通道 v0.2.1：`config.channels` / `runtime.channels` 固定 1 项（id=1）；引导只配置一个输入，触发引脚 CTS/RTS（RTS 实际读 DSR#）；改动约 0.7 秒自动应用。
+- 主题与限制：右上角图标循环“跟随系统 / 深色 / 浅色”，选择存 `localStorage` 的 `keybridge.theme`；托盘设置含开机自启动（HKCU Run，无需管理员）；浏览器预览中 `hide_window`/`quit_app` 只记录日志；窄窗口栏内滚动；真实串口需 Windows + CH340。

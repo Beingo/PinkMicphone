@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="620" viewBox="0 0 980 620"
+     font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif">
+  <defs>
+    <style>
+      .wire{stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+      .ring{stroke:#2b6cb0}
+      .sleeve{stroke:#b7791f}
+      .tip{stroke:#4a5568}
+      .bus{stroke:#2d3748}
+      .box{fill:#f7fafc;stroke:#a0aec0;stroke-width:1.6}
+      .t{fill:#2d3748;font-size:13px}
+      .tb{fill:#1a202c;font-size:17px;font-weight:600}
+      .ts{fill:#4a5568;font-size:12px}
+      .pin{fill:#2d3748;font-size:12px}
+      .glow{fill:#ebf8ff}
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="978" height="618" rx="10" fill="#ffffff" stroke="#cbd5e0"/>
+
+  <text x="24" y="36" class="tb">KeyBridge · CH340 按键接线原理图（CTS# 读法）</text>
+  <text x="24" y="58" class="ts">粉色 3.5 mm 麦克风的锅仔片把 Ring 短接到 Sleeve(GND)：未按下 CTS=高，按下 CTS=低。</text>
+
+  <!-- ===== 麦克风插头 ===== -->
+  <rect x="48" y="150" width="96" height="290" rx="12" class="box"/>
+  <text x="96" y="176" class="t" text-anchor="middle">3.5 mm</text>
+  <text x="96" y="194" class="t" text-anchor="middle">插头</text>
+  <circle cx="96" cy="211" r="5" fill="#2b6cb0"/>
+  <circle cx="96" cy="301" r="5" fill="#b7791f"/>
+  <circle cx="96" cy="391" r="5" fill="#4a5568"/>
+  <text x="96" y="238" class="ts" text-anchor="middle">Ring 蓝</text>
+  <text x="96" y="328" class="ts" text-anchor="middle">Sleeve 黄</text>
+  <text x="96" y="418" class="ts" text-anchor="middle">Tip 白</text>
+
+  <!-- Ring：插头 -> 节点 -->
+  <path class="wire ring" d="M144 211 H620"/>
+  <text x="250" y="203" class="ts" fill="#2b6cb0">Ring（锅仔片的一端）</text>
+
+  <!-- Sleeve -> GND 母线 -->
+  <path class="wire sleeve" d="M144 301 H400 V388"/>
+  <text x="170" y="293" class="ts" fill="#b7791f">Sleeve / GND（与 CH340 共地）</text>
+
+  <!-- Tip -> 声卡 -->
+  <path class="wire tip" d="M144 391 H300 V520 H366"/>
+  <text x="176" y="383" class="ts">Tip（保持插在声卡 Mic In）</text>
+
+  <!-- 1 kΩ 上拉：3V3 -> 节点 -->
+  <path class="wire bus" d="M620 211 V196"/>
+  <rect x="606" y="148" width="28" height="48" rx="4" fill="#ffffff" stroke="#2d3748" stroke-width="2"/>
+  <path class="wire bus" d="M620 148 V120 H740"/>
+  <text x="644" y="170" class="ts">1 kΩ</text>
+  <text x="644" y="184" class="ts">上拉</text>
+
+  <!-- CTS 节点 -->
+  <circle cx="620" cy="211" r="4" fill="#2b6cb0"/>
+  <path class="wire ring" d="M620 211 H740"/>
+  <text x="632" y="236" class="ts" fill="#2b6cb0">CTS 节点</text>
+
+  <!-- 按键：节点 -> GND -->
+  <g>
+    <circle cx="560" cy="211" r="4" fill="#2b6cb0"/>
+    <path class="wire ring" d="M560 211 V262"/>
+    <line x1="560" y1="262" x2="560" y2="276" stroke="#2d3748" stroke-width="3"/>
+    <path d="M560 276 L588 264" stroke="#2d3748" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <line x1="560" y1="300" x2="560" y2="314" stroke="#2d3748" stroke-width="3"/>
+    <path class="wire bus" d="M560 314 V388"/>
+    <text x="602" y="262" class="ts">锅仔片按键</text>
+    <text x="602" y="278" class="ts">（在麦克风里）</text>
+    <text x="602" y="294" class="ts">松开＝断开 / 按下＝导通</text>
+  </g>
+
+  <!-- GND 母线 -->
+  <path class="wire bus" d="M400 388 H740"/>
+  <path class="wire bus" d="M480 388 V498"/>
+  <text x="406" y="380" class="ts">GND 母线</text>
+
+  <!-- ===== CH340 模块 ===== -->
+  <rect x="740" y="80" width="200" height="330" rx="10" class="box"/>
+  <text x="840" y="106" class="t" text-anchor="middle" font-weight="600">CH340 模块</text>
+  <text x="840" y="124" class="ts" text-anchor="middle">（USB 转串口）</text>
+
+  <circle cx="740" cy="120" r="4" fill="#2d3748"/>
+  <text x="752" y="125" class="pin">3V3</text>
+
+  <circle cx="740" cy="211" r="4" fill="#2b6cb0"/>
+  <text x="752" y="216" class="pin" font-weight="600">CTS</text>
+
+  <circle cx="740" cy="300" r="4" fill="#cbd5e0"/>
+  <text x="752" y="305" class="pin">DSR</text>
+  <circle cx="740" cy="326" r="4" fill="#cbd5e0"/>
+  <text x="752" y="331" class="pin">DCD</text>
+  <circle cx="740" cy="352" r="4" fill="#cbd5e0"/>
+  <text x="752" y="357" class="pin">RI</text>
+  <text x="790" y="331" class="ts" fill="#718096">可选，需模块引出</text>
+
+  <circle cx="740" cy="388" r="4" fill="#2d3748"/>
+  <text x="752" y="393" class="pin" font-weight="600">GND</text>
+
+  <!-- USB -->
+  <path class="wire bus" d="M940 235 H964"/>
+
+  <!-- ===== 声卡 ===== -->
+  <rect x="366" y="498" width="228" height="84" rx="10" class="box"/>
+  <text x="480" y="524" class="t" text-anchor="middle" font-weight="600">声卡 粉色 Mic In</text>
+  <text x="392" y="548" class="ts">Tip → Mic In</text>
+  <text x="392" y="568" class="ts">Sleeve → Mic GND</text>
+
+  <!-- 底部说明 -->
+  <text x="24" y="598" class="ts">接线要点：① Ring 接 CTS#，并 1 kΩ 上拉到模块 3V3；② Sleeve（麦克风地）与 CH340 GND 必须相连；③ Tip 不要动，仍插声卡。</text>
+</svg>

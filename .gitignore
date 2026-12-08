@@ -1,0 +1,23 @@
+# 构建产物
+target/
+.toolchain/
+dist/
+share/
+
+# 本机会话 / 编辑器状态
+.dsh/
+.home/
+.idea/
+.vscode/
+*.swp
+
+# 临时文件与本地归档
+.tmp-scan/
+.local-archive/
+*.log
+*.tmp
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini

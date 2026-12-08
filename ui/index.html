@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-theme-pref="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KeyBridge · CH340 按键助手</title>
+  <script>
+    /* 首屏前应用主题，避免深浅色闪烁 */
+    (function () {
+      var pref = 'system';
+      try {
+        var saved = window.localStorage.getItem('keybridge.theme');
+        if (saved === 'dark' || saved === 'light' || saved === 'system') pref = saved;
+      } catch (error) {
+        /* 隐私模式禁用存储时按跟随系统处理 */
+      }
+      var resolved = pref;
+      if (pref === 'system') {
+        resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.setAttribute('data-theme-pref', pref);
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-key" aria-hidden="true">K</span>
+      <div class="brand-text">
+        <h1>KeyBridge</h1>
+        <span id="version" class="brand-version">v0.2.1</span>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span id="conn-pill" class="pill pill-idle">
+        <span class="dot"></span>
+        <span id="conn-pill-text">未连接</span>
+      </span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="theme-btn" class="icon-btn theme-btn" aria-label="切换主题" title="主题：跟随系统">
+        <svg class="theme-icon theme-icon-system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="4" width="19" height="13" rx="2"></rect>
+          <path d="M8 20h8M12 17v3"></path>
+        </svg>
+        <svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"></path>
+        </svg>
+        <svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path>
+        </svg>
+      </button>
+      <button type="button" id="save-btn" class="btn btn-primary btn-sm" disabled>已保存</button>
+      <label class="toggle-chip" id="pause-chip" title="暂停后不会发送任何快捷键">
+        <span class="switch switch-sm"><input type="checkbox" id="pause-toggle"><span class="switch-track"></span></span>
+        <span>暂停触发</span>
+      </label>
+      <button type="button" id="tray-btn" class="btn btn-ghost btn-sm">隐藏到托盘</button>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <main class="columns">
+      <section class="column column-left" aria-label="设备与信号">
+        <div class="section-head">
+          <h2>设备与信号</h2>
+          <span class="muted">CH340 串口与调制解调器线</span>
+        </div>
+
+        <section class="card" id="serial-card">
+          <div class="card-head">
+            <h2><span class="head-dot" aria-hidden="true"></span>串口</h2>
+            <span id="serial-badge" class="badge badge-ghost">未连接</span>
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <span class="field-label">端口</span>
+              <span id="ch340-badge" class="badge badge-cyan hidden">CH340</span>
+            </div>
+            <div class="port-row">
+              <select id="port-select" class="select" aria-label="串口端口"></select>
+              <button type="button" id="refresh-ports" class="btn btn-ghost btn-sm">刷新</button>
+            </div>
+            <p id="port-hint" class="hint">正在枚举串口…</p>
+          </div>
+
+          <button type="button" id="connect-btn" class="btn btn-primary btn-block">连接串口</button>
+          <p id="serial-error" class="error-line hidden"></p>
+
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span class="switch-title">自动连接</span>
+              <span class="switch-desc">检测到 CH340 时自动打开串口</span>
+            </span>
+            <span class="switch"><input type="checkbox" id="auto-connect"><span class="switch-track"></span></span>
+          </label>
+
+          <details class="advanced">
+            <summary>高级</summary>
+            <div class="advanced-body">
+              <label class="inline-field">
+                <span>采样周期</span>
+                <span class="number-wrap">
+                  <input type="number" id="poll-interval" class="number-input" min="1" max="20" step="1" inputmode="numeric">
+                  <span class="unit">ms</span>
+                </span>
+              </label>
+              <p class="hint">1–20ms，越小响应越快，CPU 占用略高。</p>
+              <label class="inline-field">
+                <span>波特率</span>
+                <span class="number-wrap">
+                  <input type="number" id="baud-rate" class="number-input" min="300" max="921600" step="1200" inputmode="numeric">
+                  <span class="unit">bps</span>
+                </span>
+              </label>
+              <p class="hint">读取调制解调器线不传输数据，波特率仅用于打开端口。</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="card" id="signal-card">
+          <div class="card-head">
+            <h2><span class="head-dot" aria-hidden="true"></span>信号与防抖</h2>
+            <span id="lines-summary" class="badge badge-ghost">等待连接</span>
+          </div>
+
+          <div class="line-grid">
+            <div class="line-item" data-line="cts">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="line-name">CTS</span>
+              <span class="line-state">无信号</span>
+            </div>
+            <div class="line-item" data-line="dsr">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="line-name">DSR</span>
+              <span class="line-state">无信号</span>
+            </div>
+            <div class="line-item" data-line="dcd">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="line-name">DCD</span>
+              <span class="line-state">无信号</span>
+            </div>
+            <div class="line-item" data-line="ri">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="line-name">RI</span>
+              <span class="line-state">无信号</span>
+            </div>
+          </div>
+
+          <div class="rts-row">
+            <span class="line-name">RTS 输出</span>
+            <span id="rts-state" class="pill pill-ghost">未知</span>
+            <span class="hint inline">输出线，仅显示状态</span>
+          </div>
+
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span class="switch-title">信号取反</span>
+              <span class="switch-desc">默认按下=低电平；加反相（NPN/光耦）后按下=高时才打开</span>
+            </span>
+            <span class="switch"><input type="checkbox" id="invert-toggle"><span class="switch-track"></span></span>
+          </label>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <span class="field-label">防抖时间</span>
+              <span class="slider-value">
+                <input type="number" id="debounce-number" class="number-input" min="1" max="300" step="1" inputmode="numeric">
+                <span class="unit">ms</span>
+              </span>
+            </div>
+            <input type="range" id="debounce-range" class="range" min="1" max="300" step="1" aria-label="防抖时间毫秒">
+            <p class="hint">锅仔片抖动大时适当加大；按下与松开都按此时间防抖。</p>
+          </div>
+
+          <p class="hint" id="line-map">读取 CTS</p>
+        </section>
+
+        <section class="card" id="prefs-card">
+          <div class="card-head">
+            <h2><span class="head-dot" aria-hidden="true"></span>托盘与发送</h2>
+          </div>
+
+          <div class="switch-list">
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span class="switch-title">关闭窗口时隐藏到托盘</span>
+                <span class="switch-desc">关闭按钮不会退出程序</span>
+              </span>
+              <span class="switch"><input type="checkbox" id="close-to-tray"><span class="switch-track"></span></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span class="switch-title">Windows 通知</span>
+                <span class="switch-desc">触发时显示系统通知</span>
+              </span>
+              <span class="switch"><input type="checkbox" id="notification"><span class="switch-track"></span></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span class="switch-title">提示音</span>
+                <span class="switch-desc">触发时播放一声提示音</span>
+              </span>
+              <span class="switch"><input type="checkbox" id="sound"><span class="switch-track"></span></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span class="switch-title">启动时最小化</span>
+                <span class="switch-desc">启动时直接进入托盘（不含开机自启）</span>
+              </span>
+              <span class="switch"><input type="checkbox" id="start-minimized"><span class="switch-track"></span></span>
+            </label>
+            <label class="switch-row">
+              <span class="switch-copy">
+                <span class="switch-title">开机自启动</span>
+                <span class="switch-desc">登录 Windows 后静默启动到托盘（当前用户，无需管理员）</span>
+              </span>
+              <span class="switch"><input type="checkbox" id="autostart"><span class="switch-track"></span></span>
+            </label>
+          </div>
+
+          <div class="admin-row hidden" id="admin-row">
+            <p class="hint admin-hint">如果目标程序是管理员权限，注入按键会被系统拦截，需要以管理员重启本程序</p>
+            <button type="button" class="btn btn-ghost btn-sm" id="restart-admin-btn">以管理员身份重启</button>
+          </div>
+
+          <div class="field">
+            <span class="field-label">按键发送方式</span>
+            <div class="segmented" id="send-mode">
+              <button type="button" class="seg-btn" data-send="vk">虚拟键（VK）</button>
+              <button type="button" class="seg-btn" data-send="scan">扫描码</button>
+            </div>
+            <p class="hint">目标程序不响应虚拟键时改用扫描码；部分游戏只认扫描码。</p>
+          </div>
+
+          <div class="card-foot-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="rerun-wizard">重新运行引导</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="quit-app">退出程序</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="column column-right" aria-label="输入通道">
+        <div class="section-head">
+          <h2>输入通道</h2>
+          <span class="muted">保存前自动检测快捷键冲突</span>
+        </div>
+        <div id="channel-list" class="channel-list"></div>
+
+        <section class="card tips-card">
+          <h2 class="tips-title">工作方式</h2>
+          <ul class="tips-list">
+            <li><b>点动</b>：按住触发，松开释放，适合按住说话。</li>
+            <li><b>点开点关</b>：按一次按下（锁存），再按一次释放。</li>
+            <li>信号先经过<b>取反</b>与<b>软件防抖</b>，稳定边沿才会触发。</li>
+            <li>串口未连接时，可用卡片里的调试按钮验证快捷键输出。</li>
+          </ul>
+        </section>
+        <section class="card logpanel" aria-label="运行日志">
+          <div class="card-head log-head">
+            <h2><span class="head-dot" aria-hidden="true"></span>日志</h2>
+            <span class="muted small" id="log-count">0 条</span>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-ghost btn-xs" id="clear-logs">清空</button>
+          </div>
+          <div class="log-list" id="log-list" role="log" aria-live="polite"></div>
+        </section>
+      </section>
+    </main>
+
+  </div>
+
+  <footer class="statusbar">
+    <span class="status-item status-path" id="config-path" title="">配置文件：—</span>
+    <span class="spacer"></span>
+    <span id="elevation-badge" class="badge status-badge badge-ghost" title="目标程序以管理员运行时需要以管理员运行 KeyBridge">普通权限</span>
+    <span class="status-item" id="send-mode-status">发送方式：虚拟键</span>
+    <span class="status-sep" aria-hidden="true"></span>
+    <span class="status-item" id="app-mode">浏览器预览</span>
+  </footer>
+
+  <!-- 首次引导 -->
+  <div class="overlay hidden" id="wizard">
+    <div class="modal wizard-modal" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+      <header class="modal-head">
+        <div>
+          <span class="eyebrow">首次设置</span>
+          <h2 id="wizard-title">三分钟完成 KeyBridge 配置</h2>
+        </div>
+        <button type="button" class="icon-btn" id="wizard-close" aria-label="关闭设置向导">×</button>
+      </header>
+
+      <ol class="steps">
+        <li data-step="1"><span>1</span>触发引脚</li>
+        <li data-step="2"><span>2</span>快捷键</li>
+        <li data-step="3"><span>3</span>防抖与模式</li>
+      </ol>
+
+      <div class="modal-body">
+        <section class="wizard-step" data-wizard-step="1">
+          <p class="modal-lead">选择 CH340 模块上连接按键的输入线，不确定时选 CTS。</p>
+          <div class="option-grid">
+            <button type="button" class="option-card" data-source="cts">
+              <span class="option-tag">CTS</span>
+              <span class="option-title">CTS#（读取 CTS）</span>
+              <span class="option-desc">CH340E 等只引出 CTS# 的模块使用这一路，按键按下时拉低。</span>
+            </button>
+            <button type="button" class="option-card" data-source="rts">
+              <span class="option-tag">RTS</span>
+              <span class="option-title">RTS#（实际读取 DSR）</span>
+              <span class="option-desc">模块把按键接在 DSR# 等握手线上时选择，需要模块引出 DSR/DCD 引脚。</span>
+            </button>
+          </div>
+          <div class="callout callout-warn hidden" id="wizard-rts-note">RTS# 是输出线，Windows 读不到；实际将读取 DSR#，需要模块引出 DSR/DCD 引脚。若使用的是 CH340E（只有 CTS#），请选 CTS。</div>
+          <p class="hint" id="wizard-source-hint">单通道配置：当前读取 CTS#，保存后可在卡片里修改触发引脚。</p>
+        </section>
+
+        <section class="wizard-step hidden" data-wizard-step="2">
+          <p class="modal-lead">为这颗按键录制快捷键，支持 1–3 个键，例如 Ctrl + M 或 F13。</p>
+          <div class="recorder-chips wizard-keys" id="wizard-keys"></div>
+          <div class="wizard-key-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="wizard-record">录制快捷键</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="wizard-clear">清除</button>
+            <span class="muted small">也可以跳过，之后在卡片里设置。</span>
+          </div>
+          <p class="hint" id="wizard-key-hint">按下的键会立即做冲突检测。</p>
+        </section>
+
+        <section class="wizard-step hidden" data-wizard-step="3">
+          <p class="modal-lead">设置防抖、取反与触发模式，完成后仍可随时修改。</p>
+          <div class="slider-field">
+            <div class="slider-head">
+              <span class="field-label">防抖时间</span>
+              <span class="slider-value">
+                <input type="number" id="wizard-debounce-number" class="number-input" min="1" max="300" step="1" inputmode="numeric">
+                <span class="unit">ms</span>
+              </span>
+            </div>
+            <input type="range" id="wizard-debounce-range" class="range" min="1" max="300" step="1" aria-label="首次设置防抖时间">
+            <p class="hint">锅仔片抖动大时适当加大。</p>
+          </div>
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span class="switch-title">信号取反</span>
+              <span class="switch-desc">默认按下=低电平；加反相（NPN/光耦）后按下=高时才打开</span>
+            </span>
+            <span class="switch"><input type="checkbox" id="wizard-invert"><span class="switch-track"></span></span>
+          </label>
+          <div class="field">
+            <span class="field-label">触发模式</span>
+            <div class="segmented" id="wizard-mode">
+              <button type="button" class="seg-btn" data-wmode="momentary">点动</button>
+              <button type="button" class="seg-btn" data-wmode="toggle">点开点关</button>
+            </div>
+            <p class="hint" id="wizard-mode-hint">点动：按住触发，松开释放。</p>
+          </div>
+          <div class="callout callout-info">完成后会保存配置并退出引导，快捷键和触发模式都可在卡片里继续调整。</div>
+        </section>
+      </div>
+
+      <footer class="modal-foot">
+        <button type="button" class="btn btn-ghost hidden" id="wizard-back">上一步</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-primary" id="wizard-next">下一步</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 快捷键录制 -->
+  <div class="overlay hidden" id="recorder">
+    <div class="modal recorder-modal" role="dialog" aria-modal="true" aria-labelledby="recorder-title" tabindex="-1">
+      <header class="modal-head">
+        <div>
+          <span class="eyebrow">录制快捷键</span>
+          <h2 id="recorder-title">快捷键</h2>
+        </div>
+        <button type="button" class="icon-btn" id="recorder-close" aria-label="取消录制">×</button>
+      </header>
+      <div class="modal-body">
+        <p class="modal-lead">按下 1–3 个键。Esc 取消，Backspace 删除最后一个键。</p>
+        <div class="recorder-chips" id="recorder-keys"></div>
+        <div id="recorder-report" class="conflict-box hidden"></div>
+        <p id="recorder-message" class="hint"></p>
+      </div>
+      <footer class="modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="recorder-clear">清空</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" id="recorder-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="recorder-confirm" disabled>确认</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 通用确认框 -->
+  <div class="overlay hidden" id="confirm">
+    <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <header class="modal-head">
+        <div>
+          <span class="eyebrow">请确认</span>
+          <h2 id="confirm-title">确认</h2>
+        </div>
+      </header>
+      <div class="modal-body">
+        <p id="confirm-lead" class="modal-lead hidden"></p>
+        <div id="confirm-body"></div>
+      </div>
+      <footer class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="confirm-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="confirm-ok">确定</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <script src="keys.js"></script>
+  <script src="mock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
